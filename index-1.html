@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Snake Verde</title>
+<style>
+:root{color-scheme:dark;--mint:#9cffb5;--lime:#65e887;--leaf:#2eae59;--deep:#07190e;--panel:#102719;--line:#28613a;--muted:#b4d7bc}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at top,#174d2a 0,#0b2414 48%,#06130b 100%);color:#edfff0;font-family:system-ui,sans-serif;display:grid;place-items:center;padding:18px}
+main{width:min(100%,700px)}header{text-align:center;margin:0 0 16px}h1{font-size:clamp(2.2rem,8vw,3.5rem);margin:0;color:var(--mint);letter-spacing:3px;text-shadow:0 0 22px #65e88755}header p{margin:4px;color:var(--muted)}
+.panel{background:linear-gradient(145deg,#12351f,#0b2113);border:1px solid var(--line);border-radius:22px;padding:16px;box-shadow:0 20px 55px #0008}
+.stats{display:flex;gap:10px;margin-bottom:12px}.stat{flex:1;text-align:center;background:#07190e;border:1px solid #245735;border-radius:13px;padding:9px}.stat small{display:block;color:var(--muted);font-size:.75rem}.stat strong{font-size:1.4rem;color:var(--mint)}
+.board-wrap{display:grid;place-items:center;background:#06150b;border:2px solid #3d9954;border-radius:15px;padding:8px;box-shadow:inset 0 0 24px #0008}
+canvas{display:block;width:min(100%,560px);height:auto;aspect-ratio:1;background:#0a2111;border-radius:8px;image-rendering:pixelated}
+.settings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}.setting{background:#081b0e;border:1px solid #245735;border-radius:13px;padding:10px}.setting label{display:block;color:var(--muted);font-size:.84rem;margin-bottom:6px}select,input[type=color]{width:100%;height:40px;border:1px solid #397a49;border-radius:9px;background:#12351f;color:#effff1;padding:4px 8px;font-size:.95rem}
+input[type=color]{padding:4px;cursor:pointer}
+.actions{display:flex;gap:10px;margin-top:14px}button{border:0;border-radius:11px;padding:12px 15px;font-size:1rem;font-weight:750;cursor:pointer;background:linear-gradient(135deg,#a5ffb5,#55d878);color:#092012;flex:1}button.secondary{background:#1b5830;color:#edfff0;border:1px solid #438b54}button:active{transform:scale(.98)}
+#message{text-align:center;color:var(--mint);min-height:24px;margin:12px 0 0}.help{text-align:center;color:var(--muted);font-size:.85rem;margin:10px 0 0}
+.pad{display:grid;grid-template-columns:repeat(3,54px);grid-template-rows:repeat(2,44px);gap:6px;justify-content:center;margin:14px auto 0}.pad button{padding:4px;background:#1b5830;color:white;font-size:1.1rem}.pad .up{grid-column:2}.pad .left{grid-column:1;grid-row:2}.pad .down{grid-column:2;grid-row:2}.pad .right{grid-column:3;grid-row:2}
+@media(min-width:620px){.pad{display:none}}@media(max-width:430px){.panel{padding:11px}.settings{gap:7px}.setting{padding:8px}.stat{padding:7px}}
+</style>
+</head>
+<body><main>
+<header><h1>🐍 SNAKE VERDE</h1><p>Un clásico arcade, en todos los tonos de verde 🍀</p></header>
+<section class="panel">
+<div class="stats"><div class="stat"><small>PUNTOS</small><strong id="score">0</strong></div><div class="stat"><small>RÉCORD</small><strong id="best">0</strong></div></div>
+<div class="board-wrap"><canvas id="game" width="560" height="560" aria-label="Juego Snake"></canvas></div>
+<div class="settings">
+<div class="setting"><label for="speed">Velocidad</label><select id="speed"><option value="turtle">🐢 Tortuga</option><option value="normal" selected>🐍 Normal</option><option value="rabbit">🐇 Conejo</option></select></div>
+<div class="setting"><label for="color">Color de la serpiente</label><input id="color" type="color" value="#72f09a" aria-label="Elige cualquier color para la serpiente"></div>
+<div class="setting"><label for="boardSize">Tamaño del tablero</label><select id="boardSize"><option value="16">Pequeño</option><option value="24" selected>Mediano</option><option value="32">Grande</option></select></div>
+<div class="setting"><label for="appleCount">Manzanas en pantalla</label><select id="appleCount"><option value="1" selected>🍎 1 manzana</option><option value="4">🍎 4 manzanas</option><option value="6">🍎 6 manzanas</option></select></div>
+</div>
+<div class="actions"><button id="start">▶ Jugar</button><button id="reset" class="secondary">↻ Reiniciar</button></div>
+<p id="message">Elige tus ajustes y pulsa Jugar.</p>
+<div class="pad" aria-label="Controles táctiles"><button class="up" data-dir="up">▲</button><button class="left" data-dir="left">◀</button><button class="down" data-dir="down">▼</button><button class="right" data-dir="right">▶</button></div>
+<p class="help">Controles: flechas o W A S D · En móvil, usa los botones.</p>
+</section></main>
+<script>
+(()=>{
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d'),scoreEl=document.getElementById('score'),bestEl=document.getElementById('best'),message=document.getElementById('message');
+const speedEl=document.getElementById('speed'),colorEl=document.getElementById('color'),sizeEl=document.getElementById('boardSize'),appleEl=document.getElementById('appleCount');
+const delays={turtle:190,normal:125,rabbit:75};let N=24,CELL=560/24,snake=[],apples=[],dir={x:1,y:0},nextDir={x:1,y:0},score=0,best=Number(localStorage.getItem('snakeBestGreen')||0),timer=null,running=false,over=false;
+bestEl.textContent=best;
+function fresh(){N=Number(sizeEl.value);CELL=560/N;snake=[{x:Math.floor(N/2),y:Math.floor(N/2)},{x:Math.floor(N/2)-1,y:Math.floor(N/2)},{x:Math.floor(N/2)-2,y:Math.floor(N/2)}];dir={x:1,y:0};nextDir={x:1,y:0};score=0;scoreEl.textContent='0';apples=[];fillApples();over=false;draw()}
+function randomEmpty(){let p,tries=0;do{p={x:Math.floor(Math.random()*N),y:Math.floor(Math.random()*N)};tries++}while((snake.some(s=>s.x===p.x&&s.y===p.y)||apples.some(a=>a.x===p.x&&a.y===p.y))&&tries<N*N*2);return p}
+function fillApples(){let target=Number(appleEl.value);while(apples.length<target){let p=randomEmpty();if(!p)break;apples.push(p)}}
+function draw(){ctx.fillStyle='#081b0e';ctx.fillRect(0,0,560,560);ctx.strokeStyle='#12351d';ctx.lineWidth=1;for(let i=0;i<=N;i++){let q=i*CELL;ctx.beginPath();ctx.moveTo(q,0);ctx.lineTo(q,560);ctx.stroke();ctx.beginPath();ctx.moveTo(0,q);ctx.lineTo(560,q);ctx.stroke()}
+ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=Math.max(12,CELL*.78)+'px system-ui';apples.forEach(a=>ctx.fillText('🍎',a.x*CELL+CELL/2,a.y*CELL+CELL/2));
+const c=colorEl.value;snake.forEach((p,i)=>{ctx.fillStyle=i===0?c:shade(c,.72);let pad=Math.max(1,CELL*.09),r=Math.max(2,CELL*.22);roundRect(p.x*CELL+pad,p.y*CELL+pad,CELL-2*pad,CELL-2*pad,r);ctx.fill();if(i===0){ctx.fillStyle='#092012';let eye=Math.max(2,CELL*.09);ctx.fillRect(p.x*CELL+CELL*.28,p.y*CELL+CELL*.27,eye,eye);ctx.fillRect(p.x*CELL+CELL*.64,p.y*CELL+CELL*.27,eye,eye)}})}
+function shade(hex,f){let n=parseInt(hex.slice(1),16),r=Math.round(((n>>16)&255)*f),g=Math.round(((n>>8)&255)*f),b=Math.round((n&255)*f);return '#'+[r,g,b].map(v=>v.toString(16).padStart(2,'0')).join('')}
+function roundRect(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r)}
+function tick(){dir=nextDir;const head={x:snake[0].x+dir.x,y:snake[0].y+dir.y},appleIndex=apples.findIndex(a=>a.x===head.x&&a.y===head.y),eating=appleIndex!==-1;
+if(head.x<0||head.y<0||head.x>=N||head.y>=N||snake.slice(0,eating?snake.length:snake.length-1).some(p=>p.x===head.x&&p.y===head.y)){end();return}
+snake.unshift(head);if(eating){apples.splice(appleIndex,1);score+=10;scoreEl.textContent=score;if(score>best){best=score;bestEl.textContent=best;localStorage.setItem('snakeBestGreen',String(best))}fillApples()}else snake.pop();draw()}
+function start(){if(running)return;if(over)fresh();running=true;message.textContent='¡A jugar!';document.getElementById('start').textContent='⏸ Pausar';timer=setInterval(tick,delays[speedEl.value])}
+function pause(){if(!running)return;clearInterval(timer);timer=null;running=false;message.textContent='Pausado. Pulsa Continuar.';document.getElementById('start').textContent='▶ Continuar'}
+function end(){clearInterval(timer);timer=null;running=false;over=true;message.textContent='¡Game Over! Puntuación: '+score+' · Pulsa Reiniciar para otra partida.';document.getElementById('start').textContent='▶ Jugar otra vez'}
+function restart(){clearInterval(timer);timer=null;running=false;fresh();message.textContent='Ajustes listos. ¡Buena suerte!';document.getElementById('start').textContent='▶ Jugar'}
+function change(d){const map={up:{x:0,y:-1},down:{x:0,y:1},left:{x:-1,y:0},right:{x:1,y:0}},v=map[d];if(v&&!(v.x===-dir.x&&v.y===-dir.y))nextDir=v}
+document.addEventListener('keydown',e=>{const k=e.key.toLowerCase(),map={arrowup:'up',w:'up',arrowdown:'down',s:'down',arrowleft:'left',a:'left',arrowright:'right',d:'right'};if(map[k]){e.preventDefault();change(map[k])}if(k===' '){e.preventDefault();running?pause():start()}});
+document.querySelectorAll('[data-dir]').forEach(b=>b.addEventListener('click',()=>change(b.dataset.dir)));document.getElementById('start').addEventListener('click',()=>running?pause():start());document.getElementById('reset').addEventListener('click',restart);
+speedEl.addEventListener('change',()=>{if(running){clearInterval(timer);timer=setInterval(tick,delays[speedEl.value])}});
+colorEl.addEventListener('input',draw);sizeEl.addEventListener('change',()=>{if(running)pause();restart()});appleEl.addEventListener('change',()=>{if(running)pause();restart()});
+fresh();
+})();
+</script></body></html>
