@@ -1,2 +1,1 @@
-# Snake-game
-My custom snake game for mi chromebook
+snake game for mi chromebook
